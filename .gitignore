@@ -1,0 +1,39 @@
+# Custom folders
+data/
+venv/
+
+# Compiled Python files
+*.pyc
+__pycache__/
+
+# Python bytecode
+*.py[cod]
+*$py.class
+
+# Environment files
+.env
+.venv/
+venv/
+ENV/
+
+# IDE/Editor configurations
+.vscode/
+.idea/
+
+# Dependency directories
+dist/
+build/
+*.egg-info/
+
+# Jupyter/IPython
+.ipynb_checkpoints/
+profile_default/
+
+# Test and coverage artifacts
+.tox/
+.coverage
+.pytest_cache/
+
+# MacOS hidden files
+**/.DS_Store
+**/._.DS_Store
