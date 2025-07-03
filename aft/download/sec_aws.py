@@ -358,8 +358,8 @@ async def main():
     logger.info('Starting SEC filing collection...')
     start_time = time.time()
 
-    filings = await downloader.collect_filings(max_filings=1_000)
-    
+    filings = await downloader.collect_filings(max_filings=2_000_000)
+
     end_time = time.time()
     elapsed = end_time - start_time
     logger.info(f'Completed in {elapsed:.2f} seconds!')
