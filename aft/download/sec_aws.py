@@ -9,7 +9,6 @@ from botocore.exceptions import ClientError
 
 from aiolimiter import AsyncLimiter
 from dataclasses import dataclass
-from pathlib import Path
 from tqdm.asyncio import tqdm
 from datetime import datetime
 
