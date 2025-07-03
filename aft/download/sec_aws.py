@@ -172,36 +172,35 @@ class SECDownloader:
     ) -> Filing:
         """Download a single filing with rate limiting and upload to S3"""
         async with semaphore:
-            async with self.rate_limiter:
-                # Generate S3 key
-                name = f'{filing.cik}_{filing.accession_number}'
-                extension = filing.url.split('.')[-1] if '.' in filing.url else 'txt'
-                s3_key = f'{self.s3_prefix}/filings/{name}.{extension}'
-                
-                try:
-                    async with session.get(filing.url) as response:
-                        if response.status == 200:
-                            content = await response.read()
+            # Generate S3 key
+            name = f'{filing.cik}_{filing.accession_number}'
+            extension = filing.url.split('.')[-1] if '.' in filing.url else 'txt'
+            s3_key = f'{self.s3_prefix}/filings/{name}.{extension}'
+            
+            try:
+                async with session.get(filing.url) as response:
+                    if response.status == 200:
+                        content = await response.read()
+                        
+                        # Upload to S3
+                        success = await self.upload_to_s3(content, s3_key)
+                        
+                        if success:
+                            # Update filing metadata
+                            filing.download_timestamp = datetime.now().isoformat()
+                            filing.s3_key = s3_key
                             
-                            # Upload to S3
-                            success = await self.upload_to_s3(content, s3_key)
-                            
-                            if success:
-                                # Update filing metadata
-                                filing.download_timestamp = datetime.now().isoformat()
-                                filing.s3_key = s3_key
-                                
-                                self.downloaded_count += 1
-                                return filing
-                            else:
-                                raise Exception(f'Failed to upload {s3_key} to S3')
+                            self.downloaded_count += 1
+                            return filing
                         else:
-                            raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
-                
-                except Exception as e:
-                    self.logger.error(f'Error downloading {filing.url}: {e}')
-                    self.failed_count += 1
-                    return None
+                            raise Exception(f'Failed to upload {s3_key} to S3')
+                    else:
+                        raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
+            
+            except Exception as e:
+                self.logger.error(f'Error downloading {filing.url}: {e}')
+                self.failed_count += 1
+                return None
 
     async def download_filings_batch(self, filings: list[Filing]) -> list[Filing]:
         """Download a batch of filings concurrently with rate limiting"""
@@ -222,20 +221,21 @@ class SECDownloader:
         semaphore = asyncio.Semaphore(self.max_concurrent_downloads)
         
         async with session:
-            tasks = []
-            for filing in filings:
-                task = self.download_filing(filing, session, semaphore)
-                tasks.append(task)
-            
-            downloaded_filings = await tqdm.gather(
-                *tasks,
-                desc='Downloading filings (10 req/sec limit)',
-                total=len(tasks),
-                unit='filing'
-            )
-            
-            downloaded_filings = [filing for filing in downloaded_filings if filing]
-            return downloaded_filings
+            async with self.rate_limiter:
+                tasks = []
+                for filing in filings:
+                    task = self.download_filing(filing, session, semaphore)
+                    tasks.append(task)
+                
+                downloaded_filings = await tqdm.gather(
+                    *tasks,
+                    desc='Downloading filings (10 req/sec limit)',
+                    total=len(tasks),
+                    unit='filing'
+                )
+                
+                downloaded_filings = [filing for filing in downloaded_filings if filing]
+                return downloaded_filings
 
     async def save_metadata_to_s3(self, filings: list[Filing]) -> None:
         """Save filing metadata to S3 as JSON"""
@@ -277,7 +277,7 @@ class SECDownloader:
             
             progress = tqdm(desc='Total filings found', total=max_filings, unit='filing')
 
-            for cik in tqdm(ciks, desc='Getting filing metadata'):
+            for cik in tqdm(ciks, desc='Finding the filings for each CIK'):
                 filings_batch = await self.get_filings(cik, session)
                 filings.extend(filings_batch)
                 
@@ -367,4 +367,7 @@ async def main():
 
 
 if __name__ == '__main__':
+    # nohup python3 sec_aws.py > output.log 2>&1 &
+    # tail -f output.log
+    # killall python3
     asyncio.run(main())
