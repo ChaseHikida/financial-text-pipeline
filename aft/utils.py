@@ -1,4 +1,3 @@
-import re
 import logging
 
 
@@ -25,7 +24,7 @@ class ColoredFormatter(logging.Formatter):
         logging.DEBUG       : '\x1b[34m',  # Blue
         logging.INFO        : '\x1b[32m',  # Green
         logging.WARNING     : '\x1b[33m',  # Yellow
-        logging.ERROR       : '\x1b[35m',  # Magenta
+        logging.ERROR       : '\033[31m',  # Red
         logging.CRITICAL    : '\033[31m',  # Red
         logging.FATAL       : '\033[31m',  # Red
         logging.NOTSET      : '\x1b[37m',  # White
