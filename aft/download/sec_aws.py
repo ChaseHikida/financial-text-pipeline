@@ -327,10 +327,7 @@ async def main():
     S3_BUCKET = 'your-bucket'  # Replace with your S3 bucket name
     S3_PREFIX = 'sec_filings'
 
-    FORM_TYPES = [
-        '10-K', '10-Q', '8-K', 'DEF 14A',
-        'S-1', 'S-4', 'SC 13D/G', 'DEFM 14A'
-    ]
+    FORM_TYPES = ['10-K', '10-Q', '8-K']
 
     # Logging
     handler = logging.StreamHandler()
