@@ -90,15 +90,16 @@ class SECDownloader:
     async def get_ciks(self, session: aiohttp.ClientSession) -> list[str]:
         """Get a list of all CIKs from SEC"""
         try:
-            async with session.get(self.ciks_url) as response:
-                if response.status == 200:
-                    text = await response.text()
-                    entries = [entry.strip(':').rsplit(':') for entry in text.splitlines()]
-                    ciks = [entry[-1] for entry in entries if entry]
-                    self.logger.info(f'Retrieved {len(ciks)} CIKs from SEC')
-                    return sorted(ciks)
-                else:
-                    raise Exception(f'Failed to get CIKs: HTTP {response.status}')
+            async with self.rate_limiter:
+                async with session.get(self.ciks_url) as response:
+                    if response.status == 200:
+                        text = await response.text()
+                        entries = [entry.strip(':').rsplit(':') for entry in text.splitlines()]
+                        ciks = [entry[-1] for entry in entries if entry]
+                        self.logger.info(f'Retrieved {len(ciks)} CIKs from SEC')
+                        return sorted(ciks)
+                    else:
+                        raise Exception(f'Failed to get CIKs: HTTP {response.status}')
 
         except Exception as e:
             self.logger.error(f'Error getting CIKs: {e}')
@@ -114,33 +115,34 @@ class SECDownloader:
         url = self.submissions_url.format(cik=cik)
         
         try:
-            async with session.get(url) as response:
-                if response.status == 200:
-                    submissions = await response.json()
-                    filings_data = submissions['filings']['recent']
-                    
-                    keys = list(filings_data.keys())
-                    values = zip(*filings_data.values())
-                    filings = [dict(zip(keys, value)) for value in values]
-                    
-                    # Filter filings by form type
-                    filings = [f for f in filings if not self.form_types or f['form'] in self.form_types]
-                    
-                    return [
-                        Filing(
-                            url=self.get_filing_url(cik, filing['accessionNumber']),
-                            cik=submissions['cik'],
-                            name=submissions['name'],
-                            accession_number=filing['accessionNumber'],
-                            filing_date=filing['filingDate'],
-                            report_date=filing['reportDate'],
-                            form_type=filing['form'],
-                            acceptance_date=filing['acceptanceDateTime']
-                        )
-                        for filing in filings
-                    ]
-                else:
-                    raise Exception(f'Failed to get filings for CIK {cik}: HTTP {response.status}')
+            async with self.rate_limiter:
+                async with session.get(url) as response:
+                    if response.status == 200:
+                        submissions = await response.json()
+                        filings_data = submissions['filings']['recent']
+                        
+                        keys = list(filings_data.keys())
+                        values = zip(*filings_data.values())
+                        filings = [dict(zip(keys, value)) for value in values]
+                        
+                        # Filter filings by form type
+                        filings = [f for f in filings if not self.form_types or f['form'] in self.form_types]
+                        
+                        return [
+                            Filing(
+                                url=self.get_filing_url(cik, filing['accessionNumber']),
+                                cik=submissions['cik'],
+                                name=submissions['name'],
+                                accession_number=filing['accessionNumber'],
+                                filing_date=filing['filingDate'],
+                                report_date=filing['reportDate'],
+                                form_type=filing['form'],
+                                acceptance_date=filing['acceptanceDateTime']
+                            )
+                            for filing in filings
+                        ]
+                    else:
+                        raise Exception(f'Failed to get filings for CIK {cik}: HTTP {response.status}')
                     
         except Exception as e:
             self.logger.error(f'Error getting filings for CIK {cik}: {e}')
@@ -178,24 +180,25 @@ class SECDownloader:
             s3_key = f'{self.s3_prefix}/filings/{name}.{extension}'
             
             try:
-                async with session.get(filing.url) as response:
-                    if response.status == 200:
-                        content = await response.read()
-                        
-                        # Upload to S3
-                        success = await self.upload_to_s3(content, s3_key)
-                        
-                        if success:
-                            # Update filing metadata
-                            filing.download_timestamp = datetime.now().isoformat()
-                            filing.s3_key = s3_key
+                async with self.rate_limiter:
+                    async with session.get(filing.url) as response:
+                        if response.status == 200:
+                            content = await response.read()
                             
-                            self.downloaded_count += 1
-                            return filing
+                            # Upload to S3
+                            success = await self.upload_to_s3(content, s3_key)
+                            
+                            if success:
+                                # Update filing metadata
+                                filing.download_timestamp = datetime.now().isoformat()
+                                filing.s3_key = s3_key
+                                
+                                self.downloaded_count += 1
+                                return filing
+                            else:
+                                raise Exception(f'Failed to upload {s3_key} to S3')
                         else:
-                            raise Exception(f'Failed to upload {s3_key} to S3')
-                    else:
-                        raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
+                            raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
             
             except Exception as e:
                 self.logger.error(f'Error downloading {filing.url}: {e}')
@@ -221,21 +224,20 @@ class SECDownloader:
         semaphore = asyncio.Semaphore(self.max_concurrent_downloads)
         
         async with session:
-            async with self.rate_limiter:
-                tasks = []
-                for filing in filings:
-                    task = self.download_filing(filing, session, semaphore)
-                    tasks.append(task)
-                
-                downloaded_filings = await tqdm.gather(
-                    *tasks,
-                    desc='Downloading filings (10 req/sec limit)',
-                    total=len(tasks),
-                    unit='filing'
-                )
-                
-                downloaded_filings = [filing for filing in downloaded_filings if filing]
-                return downloaded_filings
+            tasks = []
+            for filing in filings:
+                task = self.download_filing(filing, session, semaphore)
+                tasks.append(task)
+            
+            downloaded_filings = await tqdm.gather(
+                *tasks,
+                desc='Downloading filings (10 req/sec limit)',
+                total=len(tasks),
+                unit='filing'
+            )
+            
+            downloaded_filings = [filing for filing in downloaded_filings if filing]
+            return downloaded_filings
 
     async def save_metadata_to_s3(self, filings: list[Filing]) -> None:
         """Save filing metadata to S3 as JSON"""
@@ -244,7 +246,7 @@ class SECDownloader:
             content = json.dumps(metadata, indent=2).encode('utf-8')
             
             success = await self.upload_to_s3(content, self.metadata_key)
-            
+
             if success:
                 self.logger.info(f'Saved metadata for {len(filings)} filings to S3: {self.metadata_key}')
             else:

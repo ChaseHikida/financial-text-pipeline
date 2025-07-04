@@ -125,38 +125,39 @@ class SECDownloader:
         url = self.submissions_url.format(cik=cik)
         
         try:
-            async with session.get(url) as response:
-                if response.status == 200:
-                    submissions = await response.json()
+            async with self.rate_limiter:
+                async with session.get(url) as response:
+                    if response.status == 200:
+                        submissions = await response.json()
 
-                    # Get recent filings
-                    filings_data = submissions['filings']['recent']
+                        # Get recent filings
+                        filings_data = submissions['filings']['recent']
 
-                    # Flatten nested JSON
-                    keys = list(filings_data.keys())
-                    values = zip(*filings_data.values())
-                    filings = [dict(zip(keys, value)) for value in values]
+                        # Flatten nested JSON
+                        keys = list(filings_data.keys())
+                        values = zip(*filings_data.values())
+                        filings = [dict(zip(keys, value)) for value in values]
 
-                    # Filter filings by form type
-                    filings = [f for f in filings if not self.form_types or f['form'] in self.form_types]
+                        # Filter filings by form type
+                        filings = [f for f in filings if not self.form_types or f['form'] in self.form_types]
 
-                    # Convert to Filing objects
-                    return [
-                        Filing(
-                            url=self.get_filing_url(cik, filing['accessionNumber']),
-                            cik=submissions['cik'],
-                            name=submissions['name'],
-                            accession_number=filing['accessionNumber'],
-                            filing_date=filing['filingDate'],
-                            report_date=filing['reportDate'],
-                            form_type=filing['form'],
-                            acceptance_date=filing['acceptanceDateTime']
-                        )
-                        for filing in filings
-                    ]
+                        # Convert to Filing objects
+                        return [
+                            Filing(
+                                url=self.get_filing_url(cik, filing['accessionNumber']),
+                                cik=submissions['cik'],
+                                name=submissions['name'],
+                                accession_number=filing['accessionNumber'],
+                                filing_date=filing['filingDate'],
+                                report_date=filing['reportDate'],
+                                form_type=filing['form'],
+                                acceptance_date=filing['acceptanceDateTime']
+                            )
+                            for filing in filings
+                        ]
 
-                else:
-                    raise Exception(f'Failed to get filings for CIK {cik}: HTTP {response.status}')
+                    else:
+                        raise Exception(f'Failed to get filings for CIK {cik}: HTTP {response.status}')
                     
         except Exception as e:
             self.logger.error(f'Error getting filings for CIK {cik}: {e}')
@@ -173,29 +174,28 @@ class SECDownloader:
     ) -> Filing:
         """Download a single filing with rate limiting"""
         async with semaphore:
-            async with self.rate_limiter:
-
                 # Generate file path
                 name = f'{filing.cik}_{filing.accession_number}'
                 extension = filing.url.split('.')[-1] if '.' in filing.url else 'txt'
                 path = str(self.filing_path).format(name=name, extension=extension)
                 
                 try:
-                    async with session.get(filing.url) as response:
-                        if response.status == 200:
-                            content = await response.read()
-                            
-                            # Save the file
-                            async with aiofiles.open(path, 'wb') as f:
-                                await f.write(content)
+                    async with self.rate_limiter:
+                        async with session.get(filing.url) as response:
+                            if response.status == 200:
+                                content = await response.read()
+                                
+                                # Save the file
+                                async with aiofiles.open(path, 'wb') as f:
+                                    await f.write(content)
 
-                            # Update filing metadata
-                            filing.download_timestamp = datetime.now().isoformat()
+                                # Update filing metadata
+                                filing.download_timestamp = datetime.now().isoformat()
 
-                            self.downloaded_count += 1
-                            return filing
-                        else:
-                            raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
+                                self.downloaded_count += 1
+                                return filing
+                            else:
+                                raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
                 
                 except Exception as e:
                     self.logger.error(f'Error downloading {filing.url}: {e}')
