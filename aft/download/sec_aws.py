@@ -384,9 +384,9 @@ async def main():
         s3_prefix=S3_PREFIX,
         headers=HEADERS,
         logger=logger,
-        max_concurrent_downloads=200,
+        max_concurrent_downloads=500,
         max_workers=32,
-        requests_per_second=11,
+        requests_per_second=10,
         offset=0,
         form_types=FORM_TYPES
     )
