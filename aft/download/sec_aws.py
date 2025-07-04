@@ -10,7 +10,7 @@ from botocore.exceptions import ClientError
 from aiolimiter import AsyncLimiter
 from dataclasses import dataclass
 from tqdm.asyncio import tqdm
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from aft.utils import ColoredFormatter
 
@@ -86,10 +86,37 @@ class SECDownloader:
 
         # Track form types
         self.form_types = form_types
+        
+        # Add 429 rate limit handling
+        self._rate_limit_event = asyncio.Event()
+        self._rate_limit_event.set()  # Start in non-paused state
+        self._rate_limit_until = None
+
+    async def handle_rate_limit(self):
+        """Handle rate limit by pausing all downloads for 10 minutes"""
+        self._rate_limit_event.clear()
+        self._rate_limit_until = datetime.now() + timedelta(minutes=10)
+        
+        self.logger.warning(
+            f"Rate limit (429) hit! Pausing for 10 minutes. "
+            f"Will resume at {self._rate_limit_until.strftime('%H:%M:%S')}"
+        )
+        
+        # Wait for 10 minutes
+        await asyncio.sleep(600)  # 10 minutes = 600 seconds
+        
+        self.logger.info("Rate limit pause completed. Resuming downloads...")
+        self._rate_limit_event.set()
+        self._rate_limit_until = None
+
+    async def wait_for_rate_limit(self):
+        """Wait if we're in a rate limit pause"""
+        await self._rate_limit_event.wait()
 
     async def get_ciks(self, session: aiohttp.ClientSession) -> list[str]:
         """Get a list of all CIKs from SEC"""
         try:
+            await self.wait_for_rate_limit()
             async with self.rate_limiter:
                 async with session.get(self.ciks_url) as response:
                     if response.status == 200:
@@ -98,6 +125,9 @@ class SECDownloader:
                         ciks = [entry[-1] for entry in entries if entry]
                         self.logger.info(f'Retrieved {len(ciks)} CIKs from SEC')
                         return sorted(ciks)
+                    elif response.status == 429:
+                        await self.handle_rate_limit()
+                        return await self.get_ciks(session)  # Retry after pause
                     else:
                         raise Exception(f'Failed to get CIKs: HTTP {response.status}')
 
@@ -115,6 +145,7 @@ class SECDownloader:
         url = self.submissions_url.format(cik=cik)
         
         try:
+            await self.wait_for_rate_limit()
             async with self.rate_limiter:
                 async with session.get(url) as response:
                     if response.status == 200:
@@ -141,6 +172,9 @@ class SECDownloader:
                             )
                             for filing in filings
                         ]
+                    elif response.status == 429:
+                        await self.handle_rate_limit()
+                        return await self.get_filings(cik, session)  # Retry after pause
                     else:
                         raise Exception(f'Failed to get filings for CIK {cik}: HTTP {response.status}')
                     
@@ -180,6 +214,7 @@ class SECDownloader:
             s3_key = f'{self.s3_prefix}/filings/{name}.{extension}'
             
             try:
+                await self.wait_for_rate_limit()
                 async with self.rate_limiter:
                     async with session.get(filing.url) as response:
                         if response.status == 200:
@@ -197,6 +232,9 @@ class SECDownloader:
                                 return filing
                             else:
                                 raise Exception(f'Failed to upload {s3_key} to S3')
+                        elif response.status == 429:
+                            await self.handle_rate_limit()
+                            return await self.download_filing(filing, session, semaphore)  # Retry after pause
                         else:
                             raise Exception(f'Failed to download {filing.url}: HTTP {response.status}')
             
@@ -324,7 +362,7 @@ async def main():
     FILING_URL = 'https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt'
 
     # S3 Configuration - set these as environment variables
-    S3_BUCKET = 'your-bucket'  # Replace with your S3 bucket name
+    S3_BUCKET = 'your-bucket'
     S3_PREFIX = 'sec_filings'
 
     FORM_TYPES = ['10-K', '10-Q', '8-K']
