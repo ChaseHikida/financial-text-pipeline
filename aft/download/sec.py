@@ -1,12 +1,11 @@
 import asyncio
 import aiohttp
 import logging
-import time
 from dataclasses import dataclass
 from tqdm.asyncio import tqdm
 
 from aft.utils import ColoredFormatter
-from aft.download.base import BaseDownloader
+from aft.download._base import BaseDownloader
 
 
 @dataclass
@@ -35,7 +34,7 @@ class SECDownloader(BaseDownloader[Filing]):
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
-        
+
         # SEC-specific configuration
         self.ciks_url = ciks_url
         self.submissions_url = submissions_url
@@ -175,7 +174,7 @@ class SECDownloader(BaseDownloader[Filing]):
     # |----------------------|
     async def collect_items(self, max_filings: int = None) -> None:
         """Main collection method for SEC filings"""
-        super().collect_items(max_filings=max_filings)
+        await super().collect_items(max_filings=max_filings)
 
 
 async def main():
@@ -208,8 +207,8 @@ async def main():
         ciks_url='https://www.sec.gov/Archives/edgar/cik-lookup-data.txt',
         submissions_url='https://data.sec.gov/submissions/CIK{cik}.json',
         filing_url='https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt',
-        filing_path='filings/{cik}_{accession}.txt',
-        metadata_path='metadata.json',
+        item_path='sec_filings/filings/{cik}_{accession}.txt',
+        metadata_path='sec_filings/metadata.json',
         s3_bucket='your-bucket',
         s3_access_key='REMOVED_KEY_ID',
         s3_secret_access_key='REMOVED_SECRET',

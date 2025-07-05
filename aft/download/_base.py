@@ -194,3 +194,6 @@ class BaseDownloader(ABC, Generic[T]):
         self.logger.info(f'Completed in {elapsed:.2f} seconds!')
         self.logger.info(f'Successfully downloaded {len(items)} items.')
         self.logger.info(f'Average rate: {len(items) / elapsed:.2f} items/sec')
+
+        # Close session
+        await session.close()

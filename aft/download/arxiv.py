@@ -7,7 +7,7 @@ from tqdm.asyncio import tqdm
 from arxiv import UnexpectedEmptyPageError, HTTPError
 
 from aft.utils import ColoredFormatter, clean_string
-from aft.download.base import BaseDownloader
+from aft.download._base import BaseDownloader
 
 
 @dataclass
@@ -186,7 +186,7 @@ class ArxivDownloader(BaseDownloader[Paper]):
     # |----------------------|
     async def collect_items(self, max_results: int = None) -> None:
         """Main collection method for ArXiv papers"""
-        super().collect_items(max_filings=max_results)
+        await super().collect_items(max_results=max_results)
 
 
 async def main():
@@ -224,11 +224,11 @@ async def main():
             'sec-ch-ua-platform': '"macOS"',
             'Referer': 'https://arxiv.org/'
         },
-        item_path='papers/{}.pdf',
-        metadata_path='metadata.json',
-        s3_bucket='your-s3-bucket',
-        s3_access_key='your-access-key',
-        s3_secret_access_key='your-secret-key',
+        item_path='arxiv_papers/papers/{}.pdf',
+        metadata_path='arxiv_papers/metadata.json',
+        s3_bucket='your-bucket',
+        s3_access_key='REMOVED_KEY_ID',
+        s3_secret_access_key='REMOVED_SECRET',
         query=' OR '.join([
             'cat:econ.EM',
             'cat:econ.GN',
@@ -245,7 +245,7 @@ async def main():
         ]),
         offset=0,
         page_size=2000,
-        delay_seconds=10,
+        delay_seconds=15,
         num_retries=5,
         max_requests_per_second=10,
         max_concurrent_downloads=500,
