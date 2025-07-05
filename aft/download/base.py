@@ -1,51 +1,66 @@
 import asyncio
 import aiohttp
-import aiofiles
 import json
 import logging
-import multiprocessing as mp
+import time
+import boto3
+
 from abc import ABC, abstractmethod
-from pathlib import Path
-from typing import Optional, dict, list, Any, TypeVar, Generic
+from aiolimiter import AsyncLimiter
 from tqdm.asyncio import tqdm
+from functools import partial
+from typing import TypeVar, Generic
 
-# self.logger.info(f'Download complete! Downloaded: {self.downloaded_count}, Failed: {self.failed_count}')
 
-T = TypeVar('T')  # Generic type for data items
+T = TypeVar('T')
 
 
 class BaseDownloader(ABC, Generic[T]):
-    """Base class for async downloaders with common functionality"""
+    """Async downloader for SEC EDGAR filings with rate limiting and S3 storage"""
     
     def __init__(
         self,
-        data_path: str,
+        logger: logging.Logger,
+        headers: dict[str, str],
+        item_path: str,
         metadata_path: str,
-        headers: dict[str, str] | None = None,
-        logger: logging.Logger | None = None,
+        s3_bucket: str,
+        s3_access_key: str,
+        s3_secret_access_key: str,
         max_requests_per_second: int = 10,
-        max_concurrent_downloads: int = 50,
-        max_workers: int = 32
+        max_concurrent_downloads: int = 10,
+        max_workers: int | None = None
     ) -> None:
+        # Configure the logger
+        self.logger = logger
+
+        # Set request headers
+        self.headers = headers
+
         # Set output paths
-        self.data_path = data_path
-        self.metadata_path = metadata_path
-        
-        # Set headers
-        self.headers = headers or {}
-        
-        # Configure logger
-        self.logger = logger or logging.getLogger(__name__)
+        self.item_path = item_path
+        self.metadata_path = metadata_path 
+
+        # Set S3 configuration
+        self.s3_bucket = s3_bucket
+        self.s3_access_key = s3_access_key
+        self.s3_secret_access_key = s3_secret_access_key
+
+        # Initialize S3 client
+        self.s3_client = boto3.client('s3', aws_access_key_id=self.s3_access_key, aws_secret_access_key=self.s3_secret_access_key)
         
         # Set concurrent downloads and workers
         self.max_requests_per_second = max_requests_per_second
         self.max_concurrent_downloads = max_concurrent_downloads
         self.max_workers = max_workers
+        
+        # Initialize rate limiter
+        self.rate_limiter = AsyncLimiter(self.max_requests_per_second, 1)
 
         # Progress tracking
         self.downloaded_count = 0
         self.failed_count = 0
-    
+
     # | Session
     # |----------------------|
     def create_session(
@@ -74,7 +89,7 @@ class BaseDownloader(ABC, Generic[T]):
             headers=self.headers
         )
         return session
-    
+
     # | Download
     # |----------------------|
     @abstractmethod
@@ -88,16 +103,26 @@ class BaseDownloader(ABC, Generic[T]):
         pass
 
     @abstractmethod
+    async def get_items(self, session: aiohttp.ClientSession, *args, **kwargs) -> list[T]:
+        """Get a list of items to download - must be implemented by subclasses"""
+        pass
+
+    async def download_content(self, path: str, content: str) -> None:
+        loop = asyncio.get_event_loop()
+        func = partial(self.s3_client.put_object, Bucket=self.s3_bucket, Key=path, Body=content)
+        await loop.run_in_executor(executor=None, func=func)
+
+    @abstractmethod
     async def download_item(
         self,
         item: T,
         session: aiohttp.ClientSession,
         semaphore: asyncio.Semaphore
-    ) -> Optional[T]:
+    ) -> T | None:
         """Download a single item - must be implemented by subclasses"""
         pass
-    
-    async def download_batch(
+
+    async def download_items(
         self,
         items: list[T],
         desc: str = 'Downloading items'
@@ -124,19 +149,48 @@ class BaseDownloader(ABC, Generic[T]):
             # Filter out failed downloads
             downloaded_items = [item for item in downloaded_items if item]
             return downloaded_items
-    
+
     # | Metadata
     # |----------------------|
-    async def save_metadata(self, items: list[dict[str, str]]) -> None:
+    async def save_metadata(self, items: list[T]) -> None:
         """Save metadata to JSON file"""
-        async with aiofiles.open(self.metadata_path, 'w') as f:
-            await f.write(json.dumps(items, indent=2))
-        
-        self.logger.info(f'Saved metadata for {len(items)} items to {self.metadata_path}')
+        try:
+            items = [item.__dict__ for item in items]
+            content = json.dumps(items, indent=2).encode('utf-8')
+            
+            # Upload content to S3
+            await self.download_content(self.metadata_path, content)
+            self.logger.info(f'Saved metadata for {len(items)} items to {self.metadata_path}')
+
+        except Exception as e:
+            self.logger.error(f'Error saving metadata to S3: {e}')
 
     # | Collection
     # |----------------------|
-    @abstractmethod
-    async def collect_items(self, **kwargs) -> list[T]:
-        """Main collection method - must be implemented by subclasses"""
-        pass
+    async def collect_items(self, **kwargs) -> None:
+        """Main collection method"""
+        start_time = time.time()
+        self.logger.info('Starting item collection...')
+
+        # Create session
+        session = self.create_session()
+
+        # Collect items
+        items = await self.get_items(session=session, **kwargs)
+        self.logger.info(f'Found {len(items)} items to download')
+
+        # Download filings and upload to S3
+        downloaded_items = await self.download_items(items)
+
+        # Save metadata to S3
+        await self.save_metadata(downloaded_items)
+        self.logger.info(f'Saved metadata for {len(downloaded_items)} items to {self.metadata_path}')
+
+        # Log download summary
+        end_time = time.time()
+        elapsed = end_time - start_time
+
+        self.logger.info(f'Download complete! Downloaded: {self.downloaded_count}, Failed: {self.failed_count}')
+        self.logger.info(f'Completed in {elapsed:.2f} seconds!')
+        self.logger.info(f'Successfully downloaded {len(items)} items.')
+        self.logger.info(f'Average rate: {len(items) / elapsed:.2f} items/sec')
