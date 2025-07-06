@@ -78,7 +78,7 @@ class OpenAlexDownloader(BaseDownloader[Work]):
                         raise Exception(f'Failed to fetch works: HTTP {response.status}')
                         
         except Exception as e:
-            self.logger.error(f'Error fetching works page: {e}')
+            self.logger.error(f'Error fetching works page: {e}', exc_info=True)
             return [], None
 
     def parse_work(self, data: dict) -> Work | None:
