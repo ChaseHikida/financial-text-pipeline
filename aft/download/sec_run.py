@@ -227,6 +227,7 @@
 #     asyncio.run(main())
 
 
+import random
 import asyncio
 import aiohttp
 import logging
@@ -283,10 +284,11 @@ class SECDownloader(BaseDownloader[Filing]):
             async with self.rate_limiter:
                 async with session.get(self.ciks_url) as response:
                     if response.status == 200:
+                        random.seed(0)
                         text = await response.text()
                         ciks = [entry.strip(':').rsplit(':')[-1] for entry in text.splitlines()]
                         self.logger.info(f'Retrieved {len(ciks)} CIKs from SEC')
-                        return sorted(ciks)
+                        return random.sample(ciks, len(ciks))
                     else:
                         raise Exception(f'Failed to get CIKs: HTTP {response.status}')
 
