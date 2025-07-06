@@ -230,7 +230,6 @@
 import asyncio
 import aiohttp
 import logging
-import datetime
 
 from dataclasses import dataclass
 from tqdm.asyncio import tqdm
@@ -472,8 +471,7 @@ class SECDownloader(BaseDownloader[Filing]):
         ]
         
         # Run producer and consumers concurrently
-        results = await asyncio.gather(producer, *consumers)
-        total_filings = results[0]
+        await asyncio.gather(producer, *consumers)
         
         # Update progress bars to final counts
         discovery_bar.update(0)
@@ -539,7 +537,7 @@ async def main():
         ciks_offset=0,
         form_types=['10-K', '10-Q', '8-K'],
         form_years=[2015, 2016, 2021, 2022, 2023, 2024, 2025],
-        max_requests_per_second=1000,
+        max_requests_per_second=10,
         max_concurrent_downloads=500,
         max_workers=32,
     )
