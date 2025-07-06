@@ -65,9 +65,10 @@ class OpenAlexDownloader(BaseDownloader[Work]):
                         # Parse works
                         works = []
                         for work_data in data['results']:
-                            work = self.parse_work(work_data)
-                            if work:
-                                works.append(work)
+                            if work_data:
+                                work = self.parse_work(work_data)
+                                if work:
+                                    works.append(work)
                         
                         # Get next cursor
                         next_cursor = data['meta']['next_cursor']
