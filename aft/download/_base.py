@@ -160,8 +160,6 @@ class BaseDownloader(ABC, Generic[T]):
             
             # Upload content to S3
             await self.download_content(self.metadata_path, content)
-            self.logger.info(f'Saved metadata for {len(items)} items to {self.metadata_path}')
-
         except Exception as e:
             self.logger.error(f'Error saving metadata to S3: {e}')
 
