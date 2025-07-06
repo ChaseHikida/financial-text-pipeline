@@ -23,6 +23,7 @@ class Filing:
 class SECDownloader(BaseDownloader[Filing]):
     """Async downloader for SEC EDGAR filings with rate limiting and S3 storage"""
     
+    # TODO: Add date range for SEC filings (only between 2000 and 2025)
     def __init__(
         self,
         *args,

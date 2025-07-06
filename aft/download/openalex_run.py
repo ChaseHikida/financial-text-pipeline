@@ -136,9 +136,10 @@ class OpenAlexDownloader(BaseDownloader[Work]):
         while True:
             # Fetch next page
             page_works, next_cursor = await self.fetch_works_page(cursor, session)
-            
-            if not page_works:
-                break
+
+            # Continue if no works
+            if next_cursor and not page_works:
+                continue
             
             # Add works to collection
             works.extend(page_works)
