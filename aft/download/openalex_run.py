@@ -243,7 +243,7 @@ async def main():
         s3_access_key='REMOVED_KEY_ID',
         s3_secret_access_key='REMOVED_SECRET',
         min_pdf_size=100000,  # 100KB minimum
-        max_requests_per_second=10,
+        max_requests_per_second=50,
         max_concurrent_downloads=300,
         max_workers=None,
     )
