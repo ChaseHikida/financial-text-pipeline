@@ -83,8 +83,8 @@ class OpenAlexDownloader(BaseDownloader[Work]):
 
     def parse_work(self, data: dict) -> Work | None:
         """Parse work data from API response"""
-        location = data.get('best_oa_location', {})
-        pdf_url = location.get('pdf_url')
+        location = data['best_oa_location']
+        pdf_url = location['pdf_url']
         
         if not pdf_url:
             return None
@@ -93,19 +93,17 @@ class OpenAlexDownloader(BaseDownloader[Work]):
         work_id = data['id'].split('/')[-1]
         
         # Get primary topic
-        primary_topic = None
-        if data.get('primary_topic'):
-            primary_topic = data['primary_topic'].get('display_name')
+        primary_topic = data['primary_topic']['display_name']
         
         return Work(
             id=data['id'],
             work_id=work_id,
-            title=data.get('title', 'Untitled'),
+            title=data['title'],
             doi=data.get('doi'),
-            publication_year=data.get('publication_year'),
+            publication_year=data['publication_year'],
             pdf_url=pdf_url,
             primary_topic=primary_topic,
-            open_access=data.get('open_access', {}).get('is_oa', False)
+            open_access=data['open_access']['is_oa']
         )
 
     # | Implementations
