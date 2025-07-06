@@ -38,6 +38,8 @@ class OpenAlexDownloader(BaseDownloader[Work]):
         self.works_url = works_url
         self.filter_params = filter_params
         self.min_pdf_size = min_pdf_size
+        
+        self.no_location = 0
 
     # | Helpers
     # |----------------------|
@@ -86,6 +88,7 @@ class OpenAlexDownloader(BaseDownloader[Work]):
         location = data['best_oa_location']
 
         if not location:
+            self.no_location += 1
             return None
 
         pdf_url = location['pdf_url']
@@ -204,6 +207,7 @@ class OpenAlexDownloader(BaseDownloader[Work]):
     async def collect_items(self, max_works: int = None) -> None:
         """Main collection method for OpenAlex works"""
         await super().collect_items(max_works=max_works)
+        self.logger.info(f'No location for {self.no_location} works')
 
 
 async def main():
