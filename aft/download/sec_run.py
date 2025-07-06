@@ -230,6 +230,8 @@
 import asyncio
 import aiohttp
 import logging
+import datetime
+
 from dataclasses import dataclass
 from tqdm.asyncio import tqdm
 from typing import Optional
@@ -261,6 +263,7 @@ class SECDownloader(BaseDownloader[Filing]):
         filing_url: str,
         ciks_offset: int = 0,
         form_types: list[str] | None = None,
+        form_years: list[int] | None = None,
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
@@ -271,6 +274,7 @@ class SECDownloader(BaseDownloader[Filing]):
         self.filing_url = filing_url
         self.ciks_offset = ciks_offset
         self.form_types = form_types
+        self.form_years = form_years
 
     # | Helpers
     # |----------------------|
@@ -307,8 +311,12 @@ class SECDownloader(BaseDownloader[Filing]):
                         values = zip(*filings_data.values())
                         filings = [dict(zip(keys, value)) for value in values]
                         
-                        # Filter filings by form type
-                        filings = [filing for filing in filings if not self.form_types or filing['form'] in self.form_types]
+                        # Filter filings by form type and year
+                        if self.form_types:
+                            filings = [filing for filing in filings if filing['form'] in self.form_types]
+                        
+                        if self.form_years:
+                            filings = [filing for filing in filings if int(filing['filingDate'][:4]) in self.form_years]
                         
                         # Convert to Filing objects
                         return [
@@ -530,12 +538,13 @@ async def main():
         s3_secret_access_key='REMOVED_SECRET',
         ciks_offset=0,
         form_types=['10-K', '10-Q', '8-K'],
+        form_years=[2015, 2016, 2021, 2022, 2023, 2024, 2025],
         max_requests_per_second=10,
         max_concurrent_downloads=500,
         max_workers=32,
     )
 
-    await downloader.collect_items(max_filings=2_000_000)
+    await downloader.collect_items(max_filings=None)
 
 
 if __name__ == '__main__':
