@@ -236,7 +236,7 @@ async def main():
             'sec-ch-ua-platform': '"macOS"'
         },
         works_url='https://api.openalex.org/works',
-        filter_params='filter=primary_topic.field.id:20,language:en&per_page=200',
+        filter_params='filter=primary_topic.field.id:20,language:en&per_page=200',  # Economics, econometrics, finance
         item_path='openalex_works/works/{work_id}.pdf',
         metadata_path='openalex_works/metadata.json',
         s3_bucket='your-bucket',
@@ -245,7 +245,7 @@ async def main():
         min_pdf_size=100000,  # 100KB minimum
         max_requests_per_second=50,
         max_concurrent_downloads=300,
-        max_workers=None,
+        max_workers=None
     )
     
     await downloader.collect_items(max_works=500_000)
