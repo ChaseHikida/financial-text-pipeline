@@ -544,7 +544,7 @@ async def main():
         max_workers=32,
     )
 
-    await downloader.collect_items(max_filings=None)
+    await downloader.collect_items(max_filings=2_000_000)
 
 
 if __name__ == '__main__':
