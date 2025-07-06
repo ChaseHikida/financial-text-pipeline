@@ -84,6 +84,10 @@ class OpenAlexDownloader(BaseDownloader[Work]):
     def parse_work(self, data: dict) -> Work | None:
         """Parse work data from API response"""
         location = data['best_oa_location']
+
+        if not location:
+            return None
+
         pdf_url = location['pdf_url']
         
         if not pdf_url:
