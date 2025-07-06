@@ -1,4 +1,4 @@
--e git+https://github.com/ChaseHikida/aft.git@ba78a6653fd07ddba9852974c8a29c1e530aab71#egg=aft
+-e git+https://github.com/ChaseHikida/aft.git@bae561afbd7bb37db5b52d591a8b215c88f52736#egg=aft
 aiofiles==24.1.0
 aiohappyeyeballs==2.6.1
 aiohttp==3.12.13
@@ -58,6 +58,7 @@ Protego==0.5.0
 psutil==7.0.0
 ptyprocess==0.7.0
 pure_eval==0.2.3
+pyalex==0.18
 pyasn1==0.6.1
 pyasn1_modules==0.4.2
 pycparser==2.22
