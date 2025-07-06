@@ -286,7 +286,7 @@ class SECDownloader(BaseDownloader[Filing]):
                         text = await response.text()
                         ciks = [entry.strip(':').rsplit(':')[-1] for entry in text.splitlines()]
                         self.logger.info(f'Retrieved {len(ciks)} CIKs from SEC')
-                        return sorted(ciks)
+                        return sorted(ciks, reverse=True)
                     else:
                         raise Exception(f'Failed to get CIKs: HTTP {response.status}')
 
