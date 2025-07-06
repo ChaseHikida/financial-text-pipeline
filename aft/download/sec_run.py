@@ -539,7 +539,7 @@ async def main():
         ciks_offset=0,
         form_types=['10-K', '10-Q', '8-K'],
         form_years=[2015, 2016, 2021, 2022, 2023, 2024, 2025],
-        max_requests_per_second=10,
+        max_requests_per_second=1000,
         max_concurrent_downloads=500,
         max_workers=32,
     )
