@@ -538,7 +538,7 @@ async def main():
             'sec-ch-ua-platform': '"macOS"'
         },
         works_url='https://api.openalex.org/works',
-        filter_params='filter=primary_topic.field.id:20,language:en&per_page=300',
+        filter_params='filter=primary_topic.field.id:20,language:en&per_page=200',
         item_path='openalex_works/works/{work_id}.pdf',
         metadata_path='openalex_works/metadata.json',
         s3_bucket='your-bucket',
