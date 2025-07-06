@@ -524,7 +524,6 @@ async def main():
             'User-Agent': 'OpenAlexDownloader/1.0 (your.email@example.com)',
             'Accept': 'application/pdf,application/octet-stream,*/*;q=0.9',
             'Accept-Language': 'en-US,en;q=0.9',
-            'Accept-Encoding': 'gzip, deflate, br',
             'DNT': '1',
             'Connection': 'keep-alive',
             'Upgrade-Insecure-Requests': '1',
