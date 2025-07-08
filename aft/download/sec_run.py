@@ -392,6 +392,7 @@ class SECDownloader(BaseDownloader[Filing]):
         session: aiohttp.ClientSession,
         ciks: list[str],
         max_filings: Optional[int],
+        ciks_bar: tqdm,
         progress_bar: tqdm
     ) -> int:
         """Producer: Find filings and add them to the queue"""
@@ -412,6 +413,7 @@ class SECDownloader(BaseDownloader[Filing]):
                 progress_bar.update(1)
             
             # Update CIK progress
+            ciks_bar.update(1)
             progress_bar.set_postfix(cik=cik, filings=total_filings)
         
         # Signal end of production
@@ -457,15 +459,16 @@ class SECDownloader(BaseDownloader[Filing]):
         ciks = ciks[self.ciks_offset:]
         
         # Create queue for streaming
-        queue = asyncio.Queue(maxsize=10000)  # Buffer up to 10k filings
+        queue = asyncio.Queue(maxsize=50_000)  # Buffer up to 50k filings
         downloaded_items = []
         
         # Create progress bars
+        ciks_bar = tqdm(desc='Retrieving filings for CIK', total=len(ciks), unit='cik')
         discovery_bar = tqdm(desc='Discovering filings', total=max_filings, unit='filing')
         download_bar = tqdm(desc='Downloading filings', total=max_filings, unit='filing')
         
         # Create producer and consumer tasks
-        producer = self.produce_filings(queue, session, ciks, max_filings, discovery_bar)
+        producer = self.produce_filings(queue, session, ciks, max_filings, ciks_bar, discovery_bar)
         
         consumers = [
             self.consume_downloads(queue, session, semaphore, downloaded_items, download_bar)
@@ -516,7 +519,7 @@ async def main():
         logger=logger,
         headers={
             'User-Agent': 'Chase you@example.com',
-            'Accept-Encoding': 'gzip, deflate',
+            'Accept-Encoding': 'gzip, deflate, br',
             'Accept-Language': 'en-US,en;q=0.9',
             'Connection': 'keep-alive',
             'Referer': 'https://www.sec.gov/',

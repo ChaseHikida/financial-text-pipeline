@@ -73,9 +73,9 @@ class BaseDownloader(ABC, Generic[T]):
         connector = aiohttp.TCPConnector(
             limit=self.max_concurrent_downloads * 2,
             limit_per_host=self.max_concurrent_downloads,
-            ttl_dns_cache=3600,
+            ttl_dns_cache=7200,
             use_dns_cache=True,
-            keepalive_timeout=120,
+            keepalive_timeout=300,
             force_close=False
         )
         timeout = aiohttp.ClientTimeout(
