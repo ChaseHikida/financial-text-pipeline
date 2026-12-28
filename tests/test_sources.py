@@ -5,9 +5,9 @@ import aiohttp
 import arxiv
 import pytest
 
-from aft.sources.arxiv_papers import ArxivPapers
-from aft.sources.openalex_works import MIN_PDF_SIZE, OpenAlexWorks
-from aft.sources.sec_filings import CIKS_URL, SecFilings
+from financial_text.sources.arxiv_papers import ArxivPapers
+from financial_text.sources.openalex_works import MIN_PDF_SIZE, OpenAlexWorks
+from financial_text.sources.sec_filings import CIKS_URL, SecFilings
 
 
 class FakeClient:

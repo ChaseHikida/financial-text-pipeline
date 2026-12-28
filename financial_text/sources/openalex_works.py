@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
-from aft.downloader import Client, Source
+from financial_text.downloader import Client, Source
 
 API_URL = 'https://api.openalex.org/works'
 FILTER = 'primary_topic.field.id:20,language:en'  # Economics, econometrics, and finance

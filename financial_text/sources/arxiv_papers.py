@@ -8,7 +8,7 @@ from itertools import islice
 
 import arxiv
 
-from aft.downloader import Client, Source
+from financial_text.downloader import Client, Source
 
 logger = logging.getLogger(__name__)
 

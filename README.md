@@ -1,4 +1,6 @@
-# AFT data collection
+# Financial text pipeline
+
+[![CI](https://github.com/ChaseHikida/financial-text-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaseHikida/financial-text-pipeline/actions/workflows/ci.yml)
 
 Bulk downloaders for financial and economic text, built during a summer 2025 research internship at Stanford's Advanced Financial Technologies Lab. The lab needed a corpus limited to finance and economics to train a language model for financial prediction. This repository covers collecting that text, not the model.
 
@@ -23,28 +25,30 @@ flowchart LR
 
 Listing millions of SEC filings takes hours at the ten requests per second the SEC allows. Discovery and downloading therefore run at the same time: a source yields items as it finds them, and workers pick them up right away. The queue is bounded so that discovery can't run far ahead of the downloads.
 
-Every source shares the code that is easy to get wrong ([`aft/downloader.py`](aft/downloader.py)):
+Every source shares the code that is easy to get wrong ([`financial_text/downloader.py`](financial_text/downloader.py)):
 
 - One rate limit covers both discovery and downloads.
 - Timeouts, `429`s, and server errors are retried with exponential backoff. Permanent errors are not.
 - A failed item is logged and skipped, and doesn't stop the run.
 - Metadata is written even if a run is interrupted.
 
-Adding a source means writing one class that lists items and says where each one is and goes. The [arXiv source](aft/sources/arxiv_papers.py) is a good example.
+Adding a source means writing one class that lists items and says where each one is and goes. The [arXiv source](financial_text/sources/arxiv_papers.py) is a good example.
 
 ## Usage
 
 Requires Python 3.12+.
 
 ```bash
+git clone https://github.com/ChaseHikida/financial-text-pipeline.git
+cd financial-text-pipeline
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-export AFT_CONTACT="Your Name you@example.com"
-python -m aft arxiv --limit 20 --output data
+export CONTACT_INFO="Your Name you@example.com"
+python -m financial_text arxiv --limit 20 --output data
 ```
 
-To store files in S3, set `AFT_S3_BUCKET` and leave out `--output`. Credentials come from the [standard AWS sources](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html). [`.env.example`](.env.example) lists every variable.
+To store files in S3, set `S3_BUCKET` and leave out `--output`. Credentials come from the [standard AWS sources](https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html). [`.env.example`](.env.example) lists every variable.
 
 `pytest` runs the tests against a local server, so they need no network connection or AWS account.
 

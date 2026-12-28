@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aft"
+name = "financial-text-pipeline"
 version = "0.2.0"
 description = "Collects financial and economic text for language-model training"
 readme = "README.md"
@@ -15,7 +15,7 @@ dependencies = ["aiohttp>=3.12", "aiolimiter>=1.2", "arxiv>=2.2", "boto3>=1.38",
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["aft"]
+packages = ["financial_text"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

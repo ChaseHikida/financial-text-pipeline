@@ -7,8 +7,8 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from aft.downloader import Client, Source, collect
-from aft.storage import LocalStorage
+from financial_text.downloader import Client, Source, collect
+from financial_text.storage import LocalStorage
 
 
 @dataclass
