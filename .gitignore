@@ -41,3 +41,6 @@ profile_default/
 # Sensitive files
 *.pem
 -/
+
+# Linter cache
+.ruff_cache/

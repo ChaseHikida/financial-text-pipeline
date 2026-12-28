@@ -4,9 +4,28 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aft"
-version = "0.1.0"
-description = ""
-authors = []
+version = "0.2.0"
+description = "Collects financial and economic text for language-model training"
 readme = "README.md"
-requires-python = ">=3.7"
-dependencies = []
+requires-python = ">=3.12"
+authors = [{ name = "Chase Hikida" }]
+dependencies = ["aiohttp>=3.12", "aiolimiter>=1.2", "arxiv>=2.2", "boto3>=1.38", "tqdm>=4.67"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["aft"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "E", "F", "I", "SIM", "UP", "W"]
+
+[tool.ruff.format]
+quote-style = "single"
